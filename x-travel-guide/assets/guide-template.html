@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="__LANG__">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>__TITLE__</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+/* ===== Reset & Base ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --primary: #FF6B6B;
+  --secondary: #4ECDC4;
+  --accent: #FFE66D;
+  --dark: #2C3E50;
+  --text: #34495E;
+  --light-bg: #FFF9F3;
+  --card-bg: #FFFFFF;
+  --food-color: #FF6B6B;
+  --transport-color: #4ECDC4;
+  --attraction-color: #A78BFA;
+  --hotel-color: #F59E0B;
+  --day-1: #FF6B6B; --day-2: #4ECDC4; --day-3: #FFE66D;
+  --day-4: #A78BFA; --day-5: #F59E0B; --day-6: #34D399;
+  --day-7: #F472B6; --day-8: #60A5FA; --day-9: #FB923C;
+  --day-10: #A3E635;
+  --shadow: 0 4px 20px rgba(0,0,0,0.06);
+  --shadow-lg: 0 8px 40px rgba(0,0,0,0.10);
+  --radius: 16px;
+  --radius-sm: 10px;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: linear-gradient(135deg, #FFF9F3 0%, #F0FDF4 50%, #FFF5F5 100%);
+  color: var(--text);
+  line-height: 1.7;
+  padding: 0;
+}
+
+/* ===== Header ===== */
+.hero {
+  background: linear-gradient(135deg, #FF6B6B 0%, #FF8E53 100%);
+  color: white;
+  padding: 40px 20px 35px;
+  text-align: center;
+  border-radius: 0 0 28px 28px;
+  position: relative;
+  overflow: hidden;
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(circle at 30% 70%, rgba(255,255,255,0.1) 0%, transparent 50%),
+              radial-gradient(circle at 70% 30%, rgba(255,255,255,0.08) 0%, transparent 50%);
+  animation: float 20s ease-in-out infinite;
+}
+@keyframes float {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(-20px, -10px) rotate(2deg); }
+}
+.hero h1 {
+  font-size: clamp(28px, 5vw, 48px);
+  font-weight: 800;
+  position: relative;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.15);
+}
+.hero .subtitle {
+  font-size: 1.1em;
+  opacity: 0.9;
+  margin-top: 8px;
+  position: relative;
+}
+.hero .meta-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 20px;
+  position: relative;
+}
+.hero .tag {
+  background: rgba(255,255,255,0.2);
+  backdrop-filter: blur(10px);
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-size: 0.9em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ===== Container ===== */
+.container {
+  max-width: 1000px;
+  margin: -20px auto 24px;
+  padding: 0 16px;
+  position: relative;
+  z-index: 1;
+}
+
+/* ===== Overview Cards ===== */
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.overview-card {
+  background: var(--card-bg);
+  border-radius: var(--radius-sm);
+  padding: 18px;
+  text-align: center;
+  box-shadow: var(--shadow);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.overview-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-lg);
+}
+.overview-card .icon { font-size: 2em; margin-bottom: 8px; }
+.overview-card .label { font-size: 0.85em; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.5px; }
+.overview-card .value { font-size: 1.3em; font-weight: 700; color: var(--dark); margin-top: 4px; }
+.overview-card .detail { font-size: 0.8em; color: #94A3B8; margin-top: 2px; }
+
+/* ===== Section Title ===== */
+.section-title {
+  font-size: 1.4em;
+  font-weight: 800;
+  color: var(--dark);
+  margin: 24px 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.section-title .emoji {
+  font-size: 1.2em;
+}
+
+/* ===== Food Guide Section ===== */
+.food-highlights {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.food-card {
+  background: var(--card-bg);
+  border-radius: var(--radius-sm);
+  padding: 16px;
+  box-shadow: var(--shadow);
+  border-left: 4px solid var(--food-color);
+  transition: transform 0.2s;
+}
+.food-card:hover { transform: translateY(-2px); }
+.food-card .dish-name { font-size: 1.2em; font-weight: 700; color: var(--dark); }
+.food-card .dish-meta { display: flex; gap: 16px; margin-top: 6px; flex-wrap: wrap; }
+.food-card .dish-meta span {
+  font-size: 0.85em;
+  background: #FFF5F5;
+  color: var(--food-color);
+  padding: 2px 10px;
+  border-radius: 12px;
+}
+
+/* Food table */
+.food-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  margin-bottom: 24px;
+}
+.food-table th {
+  background: var(--food-color);
+  color: white;
+  padding: 10px 12px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.85em;
+}
+.food-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #F1F5F9;
+  font-size: 0.85em;
+}
+.food-table tr:hover td { background: #FFF5F5; }
+.food-table .stars { color: #F59E0B; font-size: 0.9em; }
+
+/* ===== Transport Section ===== */
+.transport-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.transport-card {
+  background: var(--card-bg);
+  border-radius: var(--radius-sm);
+  padding: 16px;
+  box-shadow: var(--shadow);
+  border-left: 4px solid var(--transport-color);
+}
+.transport-card .route-title { font-weight: 700; color: var(--dark); font-size: 1.05em; }
+.transport-card .route-detail { margin-top: 8px; }
+.transport-card .route-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 0.9em;
+}
+.transport-card .route-icon {
+  font-size: 1.2em;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.transport-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.transport-table th {
+  background: var(--transport-color);
+  color: white;
+  padding: 10px 12px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.85em;
+}
+.transport-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #F1F5F9;
+  font-size: 0.85em;
+}
+.transport-table tr:hover td { background: #F0FDFA; }
+
+/* ===== Packing List ===== */
+.packing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+.packing-card {
+  background: var(--card-bg);
+  border-radius: var(--radius-sm);
+  padding: 18px;
+  box-shadow: var(--shadow);
+}
+.packing-card h3 {
+  font-size: 1.1em;
+  font-weight: 700;
+  color: var(--dark);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.packing-card ul {
+  list-style: none;
+}
+.packing-card li {
+  padding: 6px 0;
+  font-size: 0.9em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px dashed #F1F5F9;
+}
+.packing-card li::before { content: '☐'; color: #CBD5E1; font-size: 0.9em; }
+.packing-card .highlight-item {
+  color: var(--primary);
+  font-weight: 600;
+}
+.packing-card .highlight-item::before { content: '☐'; color: var(--primary); }
+
+/* ===== Daily Itinerary ===== */
+.day-card {
+  background: var(--card-bg);
+  border-radius: var(--radius-sm);
+  padding: 0;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.day-header {
+  padding: 14px 18px;
+  color: white;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.day-header h3 { font-size: 1.15em; font-weight: 700; }
+.day-header .day-date { opacity: 0.9; font-size: 0.85em; }
+.day-body { padding: 14px 18px; }
+.timeline { position: relative; padding-left: 24px; }
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(to bottom, #E2E8F0, #CBD5E1 50%, #E2E8F0);
+  border-radius: 1px;
+}
+.timeline-item {
+  position: relative;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  background: #F8FAFC;
+  border-radius: var(--radius-sm);
+  transition: background 0.2s;
+}
+.timeline-item:hover { background: #F1F5F9; }
+.timeline-item:last-child { margin-bottom: 0; }
+.timeline-item::before {
+  content: '';
+  position: absolute;
+  left: -24px;
+  top: 18px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 0 0 2px var(--day-color, #CBD5E1);
+  background: white;
+}
+.timeline-item.food-stop::before { background: var(--food-color); box-shadow: 0 0 0 3px rgba(255,107,107,0.3); }
+.timeline-item.transport-stop::before { background: var(--transport-color); box-shadow: 0 0 0 3px rgba(78,205,196,0.3); }
+.timeline-item .time { font-size: 0.85em; font-weight: 700; color: var(--primary); }
+.timeline-item .title { font-weight: 700; color: var(--dark); margin-top: 2px; }
+.timeline-item .desc { font-size: 0.85em; color: #64748B; margin-top: 4px; }
+.timeline-item .tag-row { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.timeline-item .tag {
+  font-size: 0.75em;
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+.tag-food { background: #FFF5F5; color: var(--food-color); }
+.tag-transport { background: #F0FDFA; color: var(--transport-color); }
+.tag-attraction { background: #F5F3FF; color: var(--attraction-color); }
+.tag-tip { background: #FFFBEB; color: #D97706; }
+
+/* ===== Map Section ===== */
+.map-section {
+  background: var(--card-bg);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+#map {
+  height: 350px;
+  width: 100%;
+}
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 20px;
+  background: #F8FAFC;
+  font-size: 0.85em;
+}
+.map-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+/* ===== Tips Section ===== */
+.tips-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+.tip-card {
+  background: var(--card-bg);
+  border-radius: var(--radius-sm);
+  padding: 16px;
+  box-shadow: var(--shadow);
+  border-top: 3px solid var(--secondary);
+}
+.tip-card h4 { font-weight: 700; color: var(--dark); margin-bottom: 8px; }
+.tip-card p, .tip-card ul { font-size: 0.9em; }
+.tip-card ul { padding-left: 18px; }
+.tip-card li { margin-bottom: 4px; }
+
+/* ===== Footer ===== */
+.footer {
+  text-align: center;
+  padding: 40px 20px;
+  color: #94A3B8;
+  font-size: 0.85em;
+}
+.footer-copyright {
+  margin-top: 6px;
+  font-size: 0.9em;
+  color: #cbd5e1;
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 640px) {
+  .hero { padding: 40px 16px 30px; border-radius: 0 0 24px 24px; }
+  .hero h1 { font-size: 24px; }
+  .container { margin-top: -20px; padding: 0 12px; }
+  .overview-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .section-title { font-size: 1.3em; }
+  #map { height: 350px; }
+}
+
+/* ===== Print Styles ===== */
+@media print {
+  body { background: white; }
+  .hero { background: var(--dark) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #map { height: 400px; }
+  .day-card, .food-card, .transport-card, .packing-card, .tip-card {
+    box-shadow: none;
+    border: 1px solid #E2E8F0;
+    break-inside: avoid;
+  }
+  .food-table th, .transport-table th, .day-header {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+/* ===== Leaflet Cartoon Overrides ===== */
+.cartoon-popup .leaflet-popup-content-wrapper {
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+  font-family: inherit;
+}
+.cartoon-popup .leaflet-popup-content {
+  margin: 10px 14px;
+  font-size: 0.9em;
+}
+
+/* Day header colors (for gradient variety) */
+.day-header.day-1 { background: linear-gradient(135deg, #FF6B6B, #FF8E53); }
+.day-header.day-2 { background: linear-gradient(135deg, #4ECDC4, #2ECC71); }
+.day-header.day-3 { background: linear-gradient(135deg, #FFB347, #FFCC33); }
+.day-header.day-4 { background: linear-gradient(135deg, #A78BFA, #818CF8); }
+.day-header.day-5 { background: linear-gradient(135deg, #F59E0B, #FB923C); }
+.day-header.day-6 { background: linear-gradient(135deg, #34D399, #6EE7B7); }
+.day-header.day-7 { background: linear-gradient(135deg, #F472B6, #FB7185); }
+.day-header.day-8 { background: linear-gradient(135deg, #60A5FA, #3B82F6); }
+.day-header.day-9 { background: linear-gradient(135deg, #FB923C, #F97316); }
+.day-header.day-10 { background: linear-gradient(135deg, #A3E635, #84CC16); }
+
+/* ===== Export Button ===== */
+.export-btn {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(226, 232, 240, 0.6);
+  border-radius: 12px;
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9em;
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+  box-shadow: var(--shadow-md);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.export-btn:hover {
+  background: var(--primary);
+  color: white;
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+.export-btn:active {
+  transform: translateY(0);
+}
+.export-btn.loading {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+.export-btn.loading svg {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.export-btn .btn-icon {
+  font-size: 1.1em;
+}
+</style>
+</head>
+<body>
+
+<div class="export-btn" id="exportBtn">
+  <span class="btn-icon">📷</span>
+  <span>导出为 PNG</span>
+</div>
+
+<!-- ===== HERO ===== -->
+<div class="hero">
+  <h1>__DESTINATION_NAME__</h1>
+  <p class="subtitle">__HERO_SUBTITLE__</p>
+  <div class="meta-tags">
+    <span class="tag">📅 __DATES__</span>
+    <span class="tag">👥 __PARTY__</span>
+    <span class="tag">💰 __BUDGET__</span>
+    <span class="tag">🌤️ __WEATHER__</span>
+  </div>
+</div>
+
+<!-- ===== CONTAINER ===== -->
+<div class="container">
+
+<!-- Overview Cards -->
+<div class="section-title"><span class="emoji">📋</span> __OVERVIEW_TITLE__</div>
+<div class="overview-grid">
+  __OVERVIEW_CARDS__
+</div>
+
+<!-- Food Guide -->
+<div class="section-title"><span class="emoji">🍜</span> __FOOD_TITLE__</div>
+<div class="food-highlights">
+  __FOOD_HIGHLIGHTS__
+</div>
+__FOOD_TABLE__
+
+<!-- Transportation Guide -->
+<div class="section-title"><span class="emoji">🚇</span> __TRANSPORT_TITLE__</div>
+<div class="transport-grid">
+  __TRANSPORT_CARDS__
+</div>
+__TRANSPORT_TABLE__
+
+<!-- Packing List -->
+<div class="section-title"><span class="emoji">🎒</span> __PACKING_TITLE__</div>
+<div class="packing-grid">
+  __PACKING_CARDS__
+</div>
+
+<!-- Daily Itinerary -->
+<div class="section-title"><span class="emoji">🗓️</span> __ITINERARY_TITLE__</div>
+__DAILY_CARDS__
+
+<!-- Map -->
+<div class="section-title"><span class="emoji">🗺️</span> __MAP_TITLE__</div>
+<div class="map-section">
+  <div id="map"></div>
+  <div class="map-legend">
+    __MAP_LEGEND__
+  </div>
+</div>
+
+<!-- Local Tips -->
+<div class="section-title"><span class="emoji">💡</span> __TIPS_TITLE__</div>
+<div class="tips-grid">
+  __TIPS_CARDS__
+</div>
+
+<!-- Footer -->
+<div class="footer">
+  <p>__FOOTER_TEXT__</p>
+  <p class="footer-copyright">© @小木offer · 基于 x-travel-guide 生成 · MIT License</p>
+</div>
+
+</div><!-- /container -->
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ===== WGS-84 → GCJ-02 Coordinate Conversion =====
+// Chinese map services (高德/百度/腾讯) use GCJ-02 coordinates.
+// This converts standard WGS-84 (GPS/Google) to GCJ-02 for accurate marker placement.
+function wgs84ToGcj02(lng, lat) {
+  var a = 6378245.0;
+  var ee = 0.00669342162296594323;
+  function transformLat(x, y) {
+    var ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+    ret += (20.0 * Math.sin(6.0 * x * Math.PI) + 20.0 * Math.sin(2.0 * x * Math.PI)) * 2.0 / 3.0;
+    ret += (20.0 * Math.sin(y * Math.PI) + 40.0 * Math.sin(y / 3.0 * Math.PI)) * 2.0 / 3.0;
+    ret += (160.0 * Math.sin(y / 12.0 * Math.PI) + 320 * Math.sin(y * Math.PI / 30.0)) * 2.0 / 3.0;
+    return ret;
+  }
+  function transformLng(x, y) {
+    var ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+    ret += (20.0 * Math.sin(6.0 * x * Math.PI) + 20.0 * Math.sin(2.0 * x * Math.PI)) * 2.0 / 3.0;
+    ret += (20.0 * Math.sin(x * Math.PI) + 40.0 * Math.sin(x / 3.0 * Math.PI)) * 2.0 / 3.0;
+    ret += (150.0 * Math.sin(x / 12.0 * Math.PI) + 300.0 * Math.sin(x / 30.0 * Math.PI)) * 2.0 / 3.0;
+    return ret;
+  }
+  var dlat = transformLat(lng - 105.0, lat - 35.0);
+  var dlng = transformLng(lng - 105.0, lat - 35.0);
+  var radlat = lat / 180.0 * Math.PI;
+  var magic = Math.sin(radlat);
+  magic = 1 - ee * magic * magic;
+  var sqrtmagic = Math.sqrt(magic);
+  dlat = (dlat * 180.0) / ((a * (1 - ee)) / (magic * sqrtmagic) * Math.PI);
+  dlng = (dlng * 180.0) / (a / sqrtmagic * Math.cos(radlat) * Math.PI);
+  return [lng + dlng, lat + dlat];
+}
+
+// ===== Map Setup: 高德地图 (Amap) Tiles =====
+// Using Amap tiles for fast loading in China — no API key needed for basic map.
+// Tiles use GCJ-02 coordinates; marker lat/lng are converted from WGS-84.
+var MAP_CENTER_WGS = __MAP_CENTER__;
+var gcjCenter = wgs84ToGcj02(MAP_CENTER_WGS[1], MAP_CENTER_WGS[0]);
+var map = L.map('map', {
+  center: [gcjCenter[1], gcjCenter[0]],
+  zoom: __MAP_ZOOM__,
+  zoomControl: true
+});
+
+// Amap (高德) road map tiles — fast, detailed, China-optimized
+L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+  attribution: '&copy; <a href="https://www.amap.com/">高德地图</a>',
+  subdomains: ['1', '2', '3', '4'],
+  maxZoom: 18
+}).addTo(map);
+
+// Color palette for different days (cartoon-friendly pastels)
+var dayColors = __DAY_COLORS__;
+
+// Custom cartoon-style marker icons
+function createCartoonMarker(color, label, isFood, isTransport) {
+  var size = isFood ? 32 : isTransport ? 28 : 36;
+  var borderWidth = 3;
+  var html = '<div style="' +
+    'width:' + size + 'px;' +
+    'height:' + size + 'px;' +
+    'background:' + color + ';' +
+    'border:' + borderWidth + 'px solid white;' +
+    'border-radius:50%;' +
+    'box-shadow: 0 3px 10px rgba(0,0,0,0.2);' +
+    'display:flex;' +
+    'align-items:center;' +
+    'justify-content:center;' +
+    'font-size:' + (size * 0.45) + 'px;' +
+    'font-weight:bold;' +
+    'color:white;' +
+    'text-shadow: 0 1px 2px rgba(0,0,0,0.2);' +
+    'font-family: -apple-system, BlinkMacSystemFont, sans-serif;' +
+    '">' + label + '</div>';
+  return L.divIcon({
+    html: html,
+    className: '',
+    iconSize: [size + borderWidth * 2, size + borderWidth * 2],
+    iconAnchor: [(size + borderWidth * 2) / 2, (size + borderWidth * 2) / 2],
+    popupAnchor: [0, -(size + borderWidth * 2) / 2]
+  });
+}
+
+// Add markers (coordinates provided in WGS-84, auto-converted to GCJ-02)
+var markers = __MAP_MARKERS__;
+
+var markerGroups = {};
+markers.forEach(function(m) {
+  var gcj = wgs84ToGcj02(m.lng, m.lat);
+  var color = dayColors[m.day] || '#A78BFA';
+  var isFood = m.type === 'food' || m.type === 'restaurant';
+  var isTransport = m.type === 'transport';
+  var label = isFood ? '🍜' : isTransport ? '🚇' : String(m.day);
+  var marker = L.marker([gcj[1], gcj[0]], {
+    icon: createCartoonMarker(color, label, isFood, isTransport)
+  }).addTo(map);
+
+  var popupContent = '<div style="font-family:inherit;">' +
+    '<strong>' + m.name + '</strong><br>' +
+    '<span style="font-size:0.85em;color:#64748B;">' + m.notes + '</span>';
+  if (m.cost) popupContent += '<br><span style="font-size:0.8em;color:#94A3B8;">💰 ' + m.cost + '</span>';
+  popupContent += '</div>';
+  marker.bindPopup(popupContent, { className: 'cartoon-popup' });
+
+  if (!markerGroups[m.day]) markerGroups[m.day] = [];
+  markerGroups[m.day].push(marker);
+});
+
+// Fit map to show all markers
+if (markers.length > 0) {
+  var allMarkers = [];
+  map.eachLayer(function(layer) {
+    if (layer instanceof L.Marker) allMarkers.push(layer);
+  });
+  if (allMarkers.length > 0) {
+    var fg = L.featureGroup(allMarkers);
+    map.fitBounds(fg.getBounds().pad(0.1), { maxZoom: 17 });
+  }
+}
+
+// ===== Canvas Export to PNG =====
+document.getElementById('exportBtn').addEventListener('click', function() {
+  var btn = this;
+  var originalText = btn.innerHTML;
+  
+  btn.innerHTML = '<span class="btn-icon">⏳</span><span>生成中...</span>';
+  btn.classList.add('loading');
+  
+  setTimeout(function() {
+    html2canvas(document.body, {
+      scale: 2,
+      useCORS: true,
+      allowTaint: true,
+      backgroundColor: '#F8FAFC',
+      logging: false,
+      letterRendering: true,
+      useWrapPixels: true,
+      onclone: function(clonedDoc) {
+        clonedDoc.querySelectorAll('.export-btn').forEach(function(el) {
+          el.style.display = 'none';
+        });
+        clonedDoc.querySelectorAll('#scrollNav').forEach(function(el) {
+          el.style.display = 'none';
+        });
+        clonedDoc.querySelectorAll('#backToTop').forEach(function(el) {
+          el.style.display = 'none';
+        });
+        clonedDoc.querySelectorAll('.timeline-item').forEach(function(el) {
+          el.style.opacity = '1';
+          el.style.animation = 'none';
+          el.style.transform = 'translateX(0)';
+        });
+        clonedDoc.querySelectorAll('.hero h1').forEach(function(el) {
+          el.style.background = 'none';
+          el.style.backgroundClip = 'none';
+          el.style.webkitBackgroundClip = 'text';
+          el.style.webkitTextFillColor = 'white';
+          el.style.color = 'white';
+          el.style.textShadow = '0 4px 20px rgba(0,0,0,0.25)';
+        });
+      }
+    }).then(function(canvas) {
+      var link = document.createElement('a');
+      link.download = '__DESTINATION_NAME__-travel-guide.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      
+      btn.innerHTML = '<span class="btn-icon">✓</span><span>导出成功</span>';
+      btn.style.background = '#10b981';
+      btn.style.color = 'white';
+    }).catch(function(err) {
+      console.error('Export failed:', err);
+      btn.innerHTML = '<span class="btn-icon">✗</span><span>导出失败</span>';
+      btn.style.background = '#ef4444';
+      btn.style.color = 'white';
+    }).finally(function() {
+      setTimeout(function() {
+        btn.innerHTML = originalText;
+        btn.classList.remove('loading');
+        btn.style.background = '';
+        btn.style.color = '';
+      }, 2000);
+    });
+  }, 300);
+});
+</script>
+</body>
+</html>
